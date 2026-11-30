@@ -66,6 +66,7 @@ html {
   background: var(--paper);
   scrollbar-color: var(--green) var(--paper);
   -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
 }
 
 html.lenis,
@@ -614,7 +615,7 @@ button {
   min-height: 100svh;
   display: flex;
   align-items: center;
-  padding: clamp(4.5rem, 7vh, 6rem) 0;
+  padding: calc(var(--header-h) + 1.25rem) 0 1.75rem;
 }
 
 .week-layout {
@@ -721,12 +722,13 @@ button {
   border: 1px solid var(--line-dark);
   border-radius: var(--radius-lg);
   corner-shape: squircle;
-  padding: 1.25rem;
+  padding: 0.95rem 1.1rem;
   box-shadow: var(--shadow-lg);
 }
 
 .pitch-svg {
   width: 100%;
+  max-height: 35svh;
   height: auto;
   display: block;
 }
@@ -795,7 +797,7 @@ button {
   position: relative;
   border-radius: var(--radius-md);
   overflow: hidden;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 16 / 8.5;
   background: var(--turf-surface);
   border: 1px solid var(--line-dark);
 }
@@ -1441,6 +1443,24 @@ button {
 
   .shots li {
     margin-bottom: 0.6rem;
+  }
+
+  .filter-dock {
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+  }
+
+  .filter-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filter-tabs::-webkit-scrollbar {
+    display: none;
   }
 }
 
