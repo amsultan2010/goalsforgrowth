@@ -105,6 +105,11 @@ body {
   outline-color: var(--gold);
 }
 
+a, button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(30, 135, 66, 0.16);
+}
+
 a {
   color: inherit;
   text-underline-offset: 0.2em;
@@ -426,6 +431,38 @@ button {
 
 .hero-action {
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.video-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  background: rgba(15, 37, 24, 0.62);
+  color: var(--turf-ink);
+  border: 1px solid var(--line-dark-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform 160ms var(--ease-out), background-color 180ms ease;
+}
+
+.video-toggle:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .video-toggle:hover {
+    background: rgba(15, 37, 24, 0.85);
+  }
 }
 
 /* =========================
@@ -499,6 +536,7 @@ button {
   margin: 0;
   position: relative;
   border-radius: var(--radius-md);
+  corner-shape: squircle;
   overflow: hidden;
   background: var(--surface);
   box-shadow: var(--shadow-md);
@@ -530,6 +568,7 @@ button {
   margin: 0;
   position: relative;
   border-radius: var(--radius-lg);
+  corner-shape: squircle;
   overflow: hidden;
   background: var(--surface);
   box-shadow: var(--shadow-md);
@@ -681,6 +720,7 @@ button {
   background: #133320;
   border: 1px solid var(--line-dark);
   border-radius: var(--radius-lg);
+  corner-shape: squircle;
   padding: 1.25rem;
   box-shadow: var(--shadow-lg);
 }
@@ -1158,6 +1198,7 @@ button {
   background: transparent;
   color: var(--turf-ink);
   overflow: visible;
+  overscroll-behavior: contain;
   opacity: 0;
   transform: scale(0.96);
   transform-origin: center center;
@@ -1262,6 +1303,7 @@ button {
   place-items: center;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   border-radius: var(--radius-md);
 }
 

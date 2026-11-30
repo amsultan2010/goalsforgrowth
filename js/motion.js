@@ -1,20 +1,32 @@
 (() => {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* 1. Hero video playback & reduced-motion respect */
+  /* 1. Hero video playback, user toggle & reduced-motion respect */
   const heroVideo = document.querySelector(".hero-media video");
+  const videoToggle = document.querySelector("[data-video-toggle]");
+  let userPaused = reducedMotion;
+
+  const syncVideoToggle = () => {
+    if (!videoToggle || !heroVideo) return;
+    const isPaused = heroVideo.paused;
+    videoToggle.setAttribute("aria-pressed", String(isPaused));
+    videoToggle.setAttribute("aria-label", isPaused ? "Play background video" : "Pause background video");
+    videoToggle.textContent = isPaused ? "Play" : "Pause";
+  };
+
   if (heroVideo) {
     if (reducedMotion) {
       heroVideo.pause();
       heroVideo.removeAttribute("autoplay");
+      syncVideoToggle();
     } else {
       const playHero = () => {
-        if (!heroVideo.paused) return;
+        if (userPaused || !heroVideo.paused) return;
         heroVideo.muted = true;
         heroVideo.defaultMuted = true;
         heroVideo.playsInline = true;
         const p = heroVideo.play();
-        if (p) p.catch(() => {});
+        if (p) p.then(syncVideoToggle).catch(() => {});
       };
       heroVideo.muted = true;
       heroVideo.defaultMuted = true;
@@ -23,6 +35,8 @@
       heroVideo.addEventListener("loadeddata", playHero);
       heroVideo.addEventListener("canplay", playHero);
       heroVideo.addEventListener("ended", playHero);
+      heroVideo.addEventListener("play", syncVideoToggle);
+      heroVideo.addEventListener("pause", syncVideoToggle);
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") playHero();
       });
@@ -35,6 +49,22 @@
       };
       document.addEventListener("touchstart", unlock, { passive: true });
       document.addEventListener("pointerdown", unlock, { passive: true });
+    }
+
+    if (videoToggle) {
+      videoToggle.addEventListener("click", () => {
+        if (heroVideo.paused) {
+          userPaused = false;
+          heroVideo.muted = true;
+          const p = heroVideo.play();
+          if (p) p.then(syncVideoToggle).catch(() => {});
+        } else {
+          userPaused = true;
+          heroVideo.pause();
+          syncVideoToggle();
+        }
+      });
+      syncVideoToggle();
     }
   }
 
@@ -140,24 +170,33 @@
     }, { passive: true });
   }
 
-  /* 4. Gallery Chapter Filter Tabs */
+  /* 4. Gallery Chapter Filter Tabs (with URL reflection) */
   const filterButtons = Array.from(document.querySelectorAll("[data-filter]"));
   const galleryGroups = Array.from(document.querySelectorAll("[data-group]"));
   if (filterButtons.length && galleryGroups.length) {
-    const applyFilter = (value) => {
+    const validChapters = new Set(["all", ...galleryGroups.map((g) => g.dataset.group)]);
+
+    const applyFilter = (value, syncUrl = true) => {
+      const next = validChapters.has(value) ? value : "all";
       filterButtons.forEach((btn) => {
-        btn.setAttribute("aria-pressed", String(btn.dataset.filter === value));
+        btn.setAttribute("aria-pressed", String(btn.dataset.filter === next));
       });
       galleryGroups.forEach((group) => {
-        const show = value === "all" || group.dataset.group === value;
+        const show = next === "all" || group.dataset.group === next;
         group.hidden = !show;
       });
+      if (syncUrl) {
+        const url = new URL(location.href);
+        if (next === "all") url.searchParams.delete("chapter");
+        else url.searchParams.set("chapter", next);
+        history.replaceState(null, "", url.pathname + url.search + url.hash);
+      }
       if (window.ScrollTrigger) ScrollTrigger.refresh();
     };
 
     filterButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        applyFilter(btn.dataset.filter);
+        applyFilter(btn.dataset.filter, true);
         if (btn.dataset.filter !== "all") {
           const target = document.getElementById(btn.dataset.filter);
           if (target) target.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
@@ -165,11 +204,16 @@
       });
     });
 
-    /* Support incoming hash links like /gallery#njv */
-    const initialHash = location.hash.replace("#", "");
-    if (initialHash && galleryGroups.some((g) => g.id === initialHash)) {
-      const target = document.getElementById(initialHash);
-      if (target) target.scrollIntoView();
+    const params = new URLSearchParams(location.search);
+    const initialChapter = params.get("chapter");
+    if (initialChapter && validChapters.has(initialChapter)) {
+      applyFilter(initialChapter, false);
+    } else {
+      const initialHash = location.hash.replace("#", "");
+      if (initialHash && galleryGroups.some((g) => g.id === initialHash)) {
+        const target = document.getElementById(initialHash);
+        if (target) target.scrollIntoView();
+      }
     }
   }
 
