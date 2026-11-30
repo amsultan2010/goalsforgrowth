@@ -1,537 +1,511 @@
-const hero = document.querySelector(".hero video");
-const playHero = () => {
-  if (!hero || !hero.paused) return;
-  hero.muted = true;
-  hero.defaultMuted = true;
-  hero.playsInline = true;
-  const pending = hero.play();
-  if (pending) pending.catch(() => {});
-};
-if (hero && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  hero.muted = true;
-  hero.defaultMuted = true;
-  hero.playsInline = true;
-  playHero();
-  hero.addEventListener("loadeddata", playHero);
-  hero.addEventListener("canplay", playHero);
-  hero.addEventListener("ended", playHero);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") playHero();
-  });
-  const unlock = () => {
-    playHero();
-    if (!hero.paused) {
-      document.removeEventListener("touchstart", unlock);
-      document.removeEventListener("pointerdown", unlock);
-    }
+(() => {
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* 1. Hero video playback, user toggle & reduced-motion respect */
+  const heroVideo = document.querySelector(".hero-media video");
+  const videoToggle = document.querySelector("[data-video-toggle]");
+  let userPaused = reducedMotion;
+
+  const syncVideoToggle = () => {
+    if (!videoToggle || !heroVideo) return;
+    const isPaused = heroVideo.paused;
+    videoToggle.setAttribute("aria-pressed", String(isPaused));
+    videoToggle.setAttribute("aria-label", isPaused ? "Play background video" : "Pause background video");
+    videoToggle.textContent = isPaused ? "Play" : "Pause";
   };
-  document.addEventListener("touchstart", unlock, { passive: true });
-  document.addEventListener("pointerdown", unlock, { passive: true });
-}
 
-gsap.registerPlugin(
-  ScrollTrigger, CustomEase, CustomBounce,
-  DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin,
-  Flip, Observer, Physics2DPlugin, PhysicsPropsPlugin,
-  InertiaPlugin, ScrollToPlugin
-);
-ScrollTrigger.config({ ignoreMobileResize: true });
-CustomEase.create("out", "0.16, 1, 0.3, 1");
-CustomEase.create("inOut", "0.65, 0, 0.35, 1");
-CustomBounce.create("land", { strength: 0.6, squash: 3 });
-gsap.defaults({ ease: "out", duration: 0.7 });
-
-const D = { fast: 0.35, base: 0.7, slow: 1.1, epic: 1.6 };
-let lenis = null;
-let kitSpin = null;
-const refresh = () => {
-  ScrollTrigger.refresh();
-  if (lenis) lenis.resize();
-};
-const fine = "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
-const touch = "(hover: none) and (prefers-reduced-motion: no-preference), (pointer: coarse) and (prefers-reduced-motion: no-preference)";
-
-const samePageHash = (event) => {
-  const link = event.target.closest("a[href*='#']");
-  if (!link) return null;
-  const url = new URL(link.href, location.href);
-  if (url.pathname !== location.pathname || !url.hash) return null;
-  const target = document.querySelector(url.hash);
-  if (!target) return null;
-  return { target, margin: parseFloat(getComputedStyle(target).scrollMarginTop) || 0, hash: url.hash };
-};
-
-const armPass = (scrub) => {
-  const plot = document.querySelector(".plot");
-  if (!plot) return;
-  MorphSVGPlugin.convertToPath(".morph-target");
-  const ride = { path: ".plot", align: ".plot", alignOrigin: [0.5, 0.5], autoRotate: true };
-  if (!scrub) {
-    const once = { start: "top 80%", once: true };
-    gsap.fromTo(".plot", { drawSVG: "0% 0%" }, {
-      drawSVG: "0% 100%", duration: D.slow, ease: "inOut",
-      scrollTrigger: { trigger: ".plot-wrap", ...once }
-    });
-    gsap.to(".morph-target", {
-      morphSVG: { shape: ".morph-end", type: "rotational" },
-      duration: D.slow,
-      ease: "inOut",
-      scrollTrigger: { trigger: ".morph", ...once }
-    });
-    gsap.to(".rider", {
-      motionPath: ride,
-      duration: D.epic,
-      ease: "inOut",
-      scrollTrigger: { trigger: ".plot-wrap", ...once }
-    });
-    return;
-  }
-  const draw = gsap.timeline({
-    defaults: { ease: "none" },
-    scrollTrigger: { trigger: ".plot-wrap", start: "top 75%", end: "bottom 30%", scrub: 0.6 }
-  });
-  draw.fromTo(".plot", { drawSVG: "0% 0%" }, { drawSVG: "0% 100%", immediateRender: false }, 0);
-  const morph = gsap.timeline({
-    defaults: { ease: "none" },
-    scrollTrigger: { trigger: ".morph", start: "top 70%", end: "center center", scrub: 0.6 }
-  });
-  morph.to(".morph-target", { morphSVG: { shape: ".morph-end", type: "rotational" } }, 0);
-  const path = gsap.timeline({
-    defaults: { ease: "none" },
-    scrollTrigger: { trigger: ".plot-wrap", start: "top 75%", end: "bottom 30%", scrub: 0.8 }
-  });
-  path.to(".rider", { motionPath: ride }, 0);
-};
-
-const mm = gsap.matchMedia();
-
-mm.add("(prefers-reduced-motion: reduce)", () => {
-  document.querySelectorAll("video[autoplay]").forEach((video) => {
-    video.pause();
-    video.removeAttribute("autoplay");
-  });
-  if (document.querySelector(".plot")) {
-    MorphSVGPlugin.convertToPath(".morph-target");
-    gsap.set(".plot", { drawSVG: "0% 100%" });
-    gsap.set(".morph-target", { morphSVG: ".morph-end" });
-    gsap.set(".rider", {
-      motionPath: { path: ".plot", align: ".plot", alignOrigin: [0.5, 0.5], autoRotate: true, start: 1, end: 1 }
-    });
-  }
-  const frames = gsap.utils.toArray(".swatch");
-  if (frames.length) {
-    gsap.set(frames, { autoAlpha: 0 });
-    gsap.set(frames[frames.length - 1], { autoAlpha: 1 });
-  }
-});
-
-mm.add("(prefers-reduced-motion: no-preference)", () => {
-  if (document.querySelector(".frame")) {
-    gsap.timeline()
-      .from(".bar-red", { scaleX: 0, transformOrigin: "left center", duration: 0.45 }, 0)
-      .from(".tick", { scaleY: 0, transformOrigin: "center top", stagger: 0.05, duration: 0.4 }, 0.08);
-  }
-
-  if (document.querySelector(".plate-title")) {
-    const land = gsap.timeline({
-      scrollTrigger: { trigger: ".plate-title", start: "top 90%", once: true }
-    });
-    land.from(".plate-title", { y: -80, duration: D.slow, ease: "land" }, 0);
-    land.to(".plate-title", {
-      scaleX: 1.12,
-      scaleY: 0.9,
-      duration: D.slow,
-      ease: "land-squash",
-      transformOrigin: "center bottom"
-    }, 0);
-  }
-
-  gsap.from(".display", { y: 24, duration: D.base });
-
-  gsap.utils.toArray(".band").forEach((band) => {
-    const fromLeft = band.classList.contains("flip");
-    const tl = gsap.timeline({
-      scrollTrigger: { trigger: band, start: "top 86%", once: true }
-    });
-    tl.from(band.querySelector("figure"), {
-      clipPath: "inset(12% 0 0 0)",
-      duration: 0.9,
-      ease: "inOut",
-      clearProps: "clipPath"
-    }, 0);
-    tl.from(band.querySelector(".copy"), {
-      x: fromLeft ? -40 : 40,
-      duration: D.base,
-      clearProps: "transform"
-    }, 0);
-  });
-
-  if (document.querySelector(".shots li")) {
-    ScrollTrigger.batch(".shots li", {
-      start: "top 92%",
-      once: true,
-      onEnter: (batch) => {
-        gsap.from(batch, { y: 20, duration: 0.55, stagger: 0.04, clearProps: "transform" });
-      }
-    });
-  }
-
-  if (document.querySelector(".shards span")) {
-    gsap.to(".shards span", {
-      duration: D.epic,
-      physics2D: {
-        velocity: () => gsap.utils.random(180, 420),
-        angle: () => gsap.utils.random(220, 320),
-        gravity: 900
-      },
-      stagger: { each: 0.02, from: "center" },
-      scrollTrigger: { trigger: ".hero", start: "top 80%", once: true }
-    });
-  }
-
-  if (document.querySelector(".tick-gold")) {
-    gsap.to(".tick-gold", {
-      duration: D.slow,
-      physicsProps: { rotation: { velocity: 220, acceleration: -80, friction: 0.18 } },
-      scrollTrigger: { trigger: ".tick-gold", start: "top 80%", once: true }
-    });
-  }
-
-  const marks = gsap.utils.toArray(".panel-mark");
-  if (marks.length) {
-    const state = Flip.getState(marks);
-    marks.forEach((mark) => mark.classList.add("is-set"));
-    Flip.from(state, { duration: D.base, ease: "inOut", stagger: 0.03, absolute: true });
-  }
-
-  const dial = document.querySelector(".tick-green");
-  let observer = null;
-  if (dial) {
-    const angle = gsap.quickTo(dial, "rotation", { duration: D.fast, ease: "out" });
-    let value = 0;
-    observer = Observer.create({
-      target: dial,
-      type: "pointer,touch",
-      lockAxis: true,
-      tolerance: 8,
-      preventDefault: false,
-      onChangeX: (self) => {
-        value = gsap.utils.clamp(-120, 120, value + self.deltaX * 0.4);
-        angle(value);
-      }
-    });
-  }
-
-  const puck = document.querySelector(".puck");
-  let onDown, onMove, onUp;
-  if (puck) {
-    InertiaPlugin.track(puck, "x,y");
-    let dragging = false;
-    onDown = (event) => {
-      dragging = true;
-      puck.setPointerCapture(event.pointerId);
-    };
-    onMove = (event) => {
-      if (!dragging) return;
-      gsap.set(puck, { x: `+=${event.movementX}`, y: `+=${event.movementY}` });
-    };
-    onUp = () => {
-      if (!dragging) return;
-      dragging = false;
-      gsap.to(puck, { inertia: { x: "auto", y: "auto" } });
-    };
-    puck.addEventListener("pointerdown", onDown);
-    puck.addEventListener("pointermove", onMove);
-    puck.addEventListener("pointerup", onUp);
-    puck.addEventListener("pointercancel", onUp);
-  }
-
-  let spin = null;
-  if (document.querySelector(".morph")) {
-    spin = gsap.to(".morph", { rotation: 360, duration: 8, repeat: -1, ease: "none", paused: true });
-    kitSpin = spin;
-    ScrollTrigger.create({
-      trigger: ".morph",
-      start: "top bottom",
-      end: "bottom top",
-      onToggle: (self) => (self.isActive ? spin.play() : spin.pause())
-    });
-  }
-
-  return () => {
-    if (observer) observer.kill();
-    if (puck) {
-      puck.removeEventListener("pointerdown", onDown);
-      puck.removeEventListener("pointermove", onMove);
-      puck.removeEventListener("pointerup", onUp);
-      puck.removeEventListener("pointercancel", onUp);
-    }
-    if (spin) spin.kill();
-    kitSpin = null;
-  };
-});
-
-mm.add("(min-width: 900px) and (prefers-reduced-motion: no-preference)", () => {
-  if (!document.querySelector(".plate")) return;
-  const master = gsap.timeline({
-    defaults: { ease: "none" },
-    scrollTrigger: {
-      trigger: ".plate",
-      start: "top top",
-      end: "+=60%",
-      pin: true,
-      anticipatePin: 1,
-      scrub: 0.6,
-      snap: "labelsDirectional",
-      invalidateOnRefresh: true
-    }
-  });
-  master.addLabel("apart", 0);
-  const child = gsap.timeline({ defaults: { ease: "none" } });
-  child.to(".tick-red", { xPercent: -40 }, 0)
-    .to(".tick-gold", { xPercent: -24 }, 0)
-    .to(".tick-gold-right", { xPercent: 28 }, 0)
-    .to(".tick-green", { xPercent: 18 }, 0);
-  master.add(child, "apart");
-  master.addLabel("settle", ">");
-  master.to(".frame img", { yPercent: -6 }, "settle");
-  master.addLabel("home");
-  master.to(".tick", { xPercent: 0 }, "home");
-  master.to(".frame img", { yPercent: 0 }, "home");
-});
-
-mm.add(fine, () => {
-  lenis = new Lenis({
-    autoRaf: false,
-    duration: 1.15,
-    easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-    smoothWheel: true
-  });
-  const onAnchor = (event) => {
-    const hit = samePageHash(event);
-    if (!hit) return;
-    event.preventDefault();
-    history.pushState(null, "", hit.hash);
-    lenis.scrollTo(hit.target, { offset: -hit.margin });
-  };
-  document.addEventListener("click", onAnchor);
-  lenis.on("scroll", ScrollTrigger.update);
-  const tick = (time) => lenis.raf(time * 1000);
-  gsap.ticker.add(tick);
-  gsap.ticker.lagSmoothing(0);
-
-  const scrub = [0.45, 0.85, 1.15];
-  gsap.utils.toArray(".band").forEach((band, i) => {
-    const img = band.querySelector("img");
-    if (!img) return;
-    const paper = img.classList.contains("paper");
-    const drift = gsap.timeline({
-      defaults: { ease: "none" },
-      scrollTrigger: {
-        trigger: band,
-        start: "top bottom",
-        end: "bottom top",
-        scrub: scrub[i]
-      }
-    });
-    drift.fromTo(img, {
-      yPercent: paper ? 0 : 4,
-      scale: paper ? 1.7 : 1,
-      transformOrigin: paper ? "center top" : "center center"
-    }, {
-      yPercent: paper ? -3 : -6,
-      scale: paper ? 1.7 : 1
-    }, 0);
-    if (!paper) {
-      const turn = gsap.timeline({
-        defaults: { ease: "none" },
-        scrollTrigger: { trigger: band, start: "top 85%", end: "top 40%", scrub: 0.6 }
+  if (heroVideo) {
+    if (reducedMotion) {
+      heroVideo.pause();
+      heroVideo.removeAttribute("autoplay");
+      syncVideoToggle();
+    } else {
+      const playHero = () => {
+        if (userPaused || !heroVideo.paused) return;
+        heroVideo.muted = true;
+        heroVideo.defaultMuted = true;
+        heroVideo.playsInline = true;
+        const p = heroVideo.play();
+        if (p) p.then(syncVideoToggle).catch(() => {});
+      };
+      heroVideo.muted = true;
+      heroVideo.defaultMuted = true;
+      heroVideo.playsInline = true;
+      playHero();
+      heroVideo.addEventListener("loadeddata", playHero);
+      heroVideo.addEventListener("canplay", playHero);
+      heroVideo.addEventListener("ended", playHero);
+      heroVideo.addEventListener("play", syncVideoToggle);
+      heroVideo.addEventListener("pause", syncVideoToggle);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") playHero();
       });
-      turn.fromTo(img, { rotationY: -14, immediateRender: false }, { rotationY: 0 }, 0);
+      const unlock = () => {
+        playHero();
+        if (!heroVideo.paused) {
+          document.removeEventListener("touchstart", unlock);
+          document.removeEventListener("pointerdown", unlock);
+        }
+      };
+      document.addEventListener("touchstart", unlock, { passive: true });
+      document.addEventListener("pointerdown", unlock, { passive: true });
     }
-  });
 
-  if (document.querySelector(".plays li")) {
-    const days = gsap.timeline({
-      defaults: { ease: "none" },
-      scrollTrigger: { trigger: ".plays", start: "top bottom", end: "top 45%", scrub: 0.8 }
-    });
-    days.fromTo(".plays li", {
-      y: gsap.utils.distribute({ base: -28, amount: 56, from: "center", ease: "none" })
-    }, { y: 0 }, 0);
+    if (videoToggle) {
+      videoToggle.addEventListener("click", () => {
+        if (heroVideo.paused) {
+          userPaused = false;
+          heroVideo.muted = true;
+          const p = heroVideo.play();
+          if (p) p.then(syncVideoToggle).catch(() => {});
+        } else {
+          userPaused = true;
+          heroVideo.pause();
+          syncVideoToggle();
+        }
+      });
+      syncVideoToggle();
+    }
   }
 
-  const track = document.querySelector(".track");
-  if (track) {
-    const scrollTween = gsap.to(track, {
-      x: () => -(track.scrollWidth - innerWidth),
-      ease: "none",
-      scrollTrigger: {
-        trigger: ".track-wrap",
-        scrub: 0.6,
-        invalidateOnRefresh: true,
-        end: () => "+=" + (track.scrollWidth - innerWidth)
+  /* 2. Header surface transition over hero */
+  const header = document.querySelector("[data-header].over-hero");
+  const heroStage = document.querySelector(".hero-stage");
+  if (header && heroStage) {
+    const syncHeader = () => {
+      const threshold = heroStage.offsetHeight - header.offsetHeight - 24;
+      header.classList.toggle("is-scrolled", window.scrollY > Math.max(40, threshold));
+    };
+    syncHeader();
+    window.addEventListener("scroll", syncHeader, { passive: true });
+    window.addEventListener("resize", syncHeader, { passive: true });
+  }
+
+  /* 3. Interactive Lightbox (Home Press, Gallery, Socials) */
+  const dialog = document.getElementById("lightbox");
+  if (dialog) {
+    const lbImg = dialog.querySelector("[data-lb-img]");
+    const lbCaption = dialog.querySelector("[data-lb-caption]");
+    const lbCounter = dialog.querySelector("[data-lb-counter]");
+    const prevBtn = dialog.querySelector("[data-lb-prev]");
+    const nextBtn = dialog.querySelector("[data-lb-next]");
+    const closeBtn = dialog.querySelector("[data-lb-close]");
+
+    let activeItems = [];
+    let currentIndex = 0;
+    let lastTrigger = null;
+
+    const getVisibleTriggers = () =>
+      Array.from(document.querySelectorAll("[data-lightbox-src]")).filter(
+        (el) => !el.closest("[hidden]")
+      );
+
+    const renderLightbox = (index) => {
+      if (!activeItems.length) return;
+      currentIndex = (index + activeItems.length) % activeItems.length;
+      const item = activeItems[currentIndex];
+      lbImg.src = item.dataset.lightboxSrc;
+      lbImg.alt = item.dataset.lightboxAlt || "";
+      lbCaption.textContent = item.dataset.lightboxCaption || item.dataset.lightboxAlt || "";
+      lbCounter.textContent = `${currentIndex + 1} / ${activeItems.length}`;
+      const multi = activeItems.length > 1;
+      prevBtn.hidden = !multi;
+      nextBtn.hidden = !multi;
+    };
+
+    const openLightbox = (trigger) => {
+      lastTrigger = trigger;
+      activeItems = getVisibleTriggers();
+      const idx = activeItems.indexOf(trigger);
+      renderLightbox(idx >= 0 ? idx : 0);
+      if (!dialog.open) dialog.showModal();
+      closeBtn.focus();
+    };
+
+    const closeLightbox = () => {
+      if (dialog.open) dialog.close();
+    };
+
+    document.addEventListener("click", (event) => {
+      const trigger = event.target.closest("[data-lightbox-src]");
+      if (!trigger) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openLightbox(trigger);
+    });
+
+    prevBtn.addEventListener("click", () => renderLightbox(currentIndex - 1));
+    nextBtn.addEventListener("click", () => renderLightbox(currentIndex + 1));
+    closeBtn.addEventListener("click", closeLightbox);
+
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) closeLightbox();
+    });
+
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        renderLightbox(currentIndex - 1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        renderLightbox(currentIndex + 1);
       }
     });
-    gsap.utils.toArray(".panel").forEach((panel) => {
-      const mark = gsap.timeline({
+
+    dialog.addEventListener("close", () => {
+      if (lastTrigger && typeof lastTrigger.focus === "function") {
+        lastTrigger.focus();
+      }
+    });
+
+    let touchStartX = 0;
+    dialog.addEventListener("touchstart", (event) => {
+      touchStartX = event.touches[0].clientX;
+    }, { passive: true });
+    dialog.addEventListener("touchend", (event) => {
+      const delta = event.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(delta) > 48) {
+        renderLightbox(currentIndex + (delta < 0 ? 1 : -1));
+      }
+    }, { passive: true });
+  }
+
+  /* 4. Gallery Chapter Filter Tabs (with URL reflection) */
+  const filterButtons = Array.from(document.querySelectorAll("[data-filter]"));
+  const galleryGroups = Array.from(document.querySelectorAll("[data-group]"));
+  if (filterButtons.length && galleryGroups.length) {
+    const validChapters = new Set(["all", ...galleryGroups.map((g) => g.dataset.group)]);
+
+    const applyFilter = (value, syncUrl = true) => {
+      const next = validChapters.has(value) ? value : "all";
+      filterButtons.forEach((btn) => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.filter === next));
+      });
+      galleryGroups.forEach((group) => {
+        const show = next === "all" || group.dataset.group === next;
+        group.hidden = !show;
+      });
+      if (syncUrl) {
+        const url = new URL(location.href);
+        if (next === "all") url.searchParams.delete("chapter");
+        else url.searchParams.set("chapter", next);
+        history.replaceState(null, "", url.pathname + url.search + url.hash);
+      }
+      if (window.ScrollTrigger) ScrollTrigger.refresh();
+    };
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyFilter(btn.dataset.filter, true);
+        if (btn.dataset.filter !== "all") {
+          const target = document.getElementById(btn.dataset.filter);
+          if (target) target.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+        }
+      });
+    });
+
+    const params = new URLSearchParams(location.search);
+    const initialChapter = params.get("chapter");
+    if (initialChapter && validChapters.has(initialChapter)) {
+      applyFilter(initialChapter, false);
+    } else {
+      const initialHash = location.hash.replace("#", "");
+      if (initialHash && galleryGroups.some((g) => g.id === initialHash)) {
+        const target = document.getElementById(initialHash);
+        if (target) target.scrollIntoView();
+      }
+    }
+  }
+
+  /* 5. Five-Day Tactical Pitch Board Controller */
+  const dayButtons = Array.from(document.querySelectorAll("[data-day]"));
+  const drillLayers = Array.from(document.querySelectorAll("[data-drill]"));
+  const dayPhotos = Array.from(document.querySelectorAll("[data-day-photo]"));
+  const pitchLabel = document.querySelector("[data-pitch-label]");
+  const pitchStep = document.querySelector("[data-pitch-step]");
+  const dayLabels = [
+    "Day 1: Welcome and circle warm-up",
+    "Day 2: Tight-space dribbling slalom",
+    "Day 3: Passing triangles and scanning",
+    "Day 4: Shooting technique and finishing",
+    "Day 5: Mini matches across the pitch"
+  ];
+
+  let activeDay = 0;
+  let weekTrigger = null;
+
+  const setActiveDay = (index, animateDraw = true) => {
+    const next = Math.max(0, Math.min(dayButtons.length - 1, index));
+    if (next === activeDay && animateDraw) return;
+    activeDay = next;
+
+    dayButtons.forEach((btn, i) => {
+      btn.setAttribute("aria-selected", String(i === next));
+      btn.tabIndex = i === next ? 0 : -1;
+    });
+
+    drillLayers.forEach((layer, i) => {
+      const isCurrent = i === next;
+      layer.classList.toggle("is-active", isCurrent);
+      if (isCurrent && animateDraw && !reducedMotion && window.gsap && window.DrawSVGPlugin) {
+        const paths = layer.querySelectorAll(".drill-path, .drill-path-alt");
+        gsap.killTweensOf(paths);
+        gsap.fromTo(
+          paths,
+          { drawSVG: "0% 0%" },
+          { drawSVG: "0% 100%", duration: 0.65, ease: "power3.out", stagger: 0.08 }
+        );
+      }
+    });
+
+    dayPhotos.forEach((img, i) => {
+      img.classList.toggle("is-active", i === next);
+    });
+
+    if (pitchLabel) pitchLabel.textContent = dayLabels[next] || "";
+    if (pitchStep) pitchStep.textContent = `${next + 1} / ${dayButtons.length}`;
+  };
+
+  if (dayButtons.length) {
+    setActiveDay(0, false);
+
+    dayButtons.forEach((btn, idx) => {
+      btn.addEventListener("click", () => {
+        if (weekTrigger && weekTrigger.isActive) {
+          const progress = idx / (dayButtons.length - 1);
+          const targetY = weekTrigger.start + (weekTrigger.end - weekTrigger.start) * progress;
+          if (lenisInstance) {
+            lenisInstance.scrollTo(targetY);
+          } else {
+            window.scrollTo({ top: targetY, behavior: reducedMotion ? "auto" : "smooth" });
+          }
+        }
+        setActiveDay(idx, true);
+      });
+
+      btn.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+          event.preventDefault();
+          const next = (idx + 1) % dayButtons.length;
+          dayButtons[next].focus();
+          dayButtons[next].click();
+        } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+          event.preventDefault();
+          const prev = (idx - 1 + dayButtons.length) % dayButtons.length;
+          dayButtons[prev].focus();
+          dayButtons[prev].click();
+        }
+      });
+    });
+  }
+
+  /* 6. GSAP + ScrollTrigger + Lenis Choreography */
+  let lenisInstance = null;
+
+  if (!window.gsap) return;
+  const plugins = [];
+  if (window.ScrollTrigger) plugins.push(ScrollTrigger);
+  if (window.DrawSVGPlugin) plugins.push(DrawSVGPlugin);
+  if (window.ScrollToPlugin) plugins.push(ScrollToPlugin);
+  if (plugins.length) gsap.registerPlugin(...plugins);
+
+  if (window.ScrollTrigger) {
+    ScrollTrigger.config({ ignoreMobileResize: true });
+  }
+
+  const mm = gsap.matchMedia();
+
+  /* Smooth scroll on fine-pointer desktop devices only */
+  mm.add("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)", () => {
+    if (!window.Lenis) return;
+    lenisInstance = new Lenis({
+      autoRaf: false,
+      duration: 1.05,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true
+    });
+    if (window.ScrollTrigger) {
+      lenisInstance.on("scroll", ScrollTrigger.update);
+    }
+    const tick = (time) => lenisInstance.raf(time * 1000);
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+
+    return () => {
+      gsap.ticker.remove(tick);
+      lenisInstance.destroy();
+      lenisInstance = null;
+    };
+  });
+
+  /* Signature Moment 1 & General Motion (No Reduced Motion) */
+  mm.add("(prefers-reduced-motion: no-preference)", () => {
+    /* Hero display line entrance */
+    const heroLines = document.querySelectorAll(".hero-title .line-inner");
+    if (heroLines.length) {
+      gsap.from(heroLines, {
+        yPercent: 105,
+        duration: 0.85,
+        ease: "power3.out",
+        clearProps: "transform"
+      });
+    }
+
+    /* Hero scroll-linked aperture inset + subtle video scale */
+    if (heroStage && window.ScrollTrigger) {
+      const heroMedia = heroStage.querySelector(".hero-media");
+      const heroContent = heroStage.querySelector(".hero-content");
+      const heroTl = gsap.timeline({
         defaults: { ease: "none" },
         scrollTrigger: {
-          trigger: panel,
-          containerAnimation: scrollTween,
-          start: "left 80%",
-          end: "left 40%",
-          scrub: true
+          trigger: heroStage,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.45
         }
       });
-      mark.fromTo(panel.querySelector(".panel-mark"), { yPercent: 40 }, { yPercent: 0, immediateRender: false }, 0);
-    });
-  }
-
-  armPass(true);
-
-  const frames = gsap.utils.toArray(".swatch");
-  if (frames.length) {
-    const pick = gsap.utils.pipe(
-      gsap.utils.mapRange(0, 1, 0, frames.length - 1),
-      gsap.utils.snap(1),
-      gsap.utils.clamp(0, frames.length - 1)
-    );
-    let shown = 0;
-    gsap.set(frames, { autoAlpha: 0 });
-    gsap.set(frames[0], { autoAlpha: 1 });
-    ScrollTrigger.create({
-      trigger: ".frames",
-      start: "top 70%",
-      end: "bottom 30%",
-      scrub: true,
-      onUpdate: (self) => {
-        const next = pick(self.progress);
-        if (next === shown) return;
-        gsap.set(frames[shown], { autoAlpha: 0 });
-        gsap.set(frames[next], { autoAlpha: 1 });
-        shown = next;
+      if (heroMedia) {
+        heroTl.fromTo(
+          heroMedia,
+          { clipPath: "inset(0% 0% 0% 0% round 0px)" },
+          { clipPath: "inset(0% 2.5% 4% 2.5% round 18px)" },
+          0
+        );
       }
-    });
-  }
+      if (heroVideo) {
+        heroTl.to(heroVideo, { scale: 1.08, yPercent: 8 }, 0);
+      }
+      if (heroContent) {
+        heroTl.to(heroContent, { yPercent: -14, opacity: 0.25 }, 0);
+      }
+    }
 
-  const photo = document.querySelector(".frame img");
-  if (kitSpin) {
-    const rate = gsap.quickTo(kitSpin, "timeScale", { duration: 0.6, ease: "out" });
-      ScrollTrigger.create({
-        trigger: ".morph",
-        start: "top bottom",
-        end: "bottom top",
+    /* Ceremony panorama scroll-linked subtle parallax */
+    const ceremonyImg = document.querySelector(".ceremony-frame img");
+    if (ceremonyImg && window.ScrollTrigger) {
+      gsap.fromTo(
+        ceremonyImg,
+        { scale: 1.08, yPercent: -4 },
+        {
+          scale: 1,
+          yPercent: 4,
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".ceremony-frame",
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.6
+          }
+        }
+      );
+    }
+
+    /* Story lead photo subtle parallax */
+    const storyImg = document.querySelector(".story-visual-main img");
+    if (storyImg && window.ScrollTrigger) {
+      gsap.fromTo(
+        storyImg,
+        { scale: 1.06, yPercent: -3 },
+        {
+          scale: 1,
+          yPercent: 3,
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".story-visual-main",
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.6
+          }
+        }
+      );
+    }
+
+    /* Initial DrawSVG reveal when pitch board enters viewport */
+    const activeLayer = document.querySelector(".drill-layer.is-active");
+    if (activeLayer && window.ScrollTrigger && window.DrawSVGPlugin) {
+      const initialPaths = activeLayer.querySelectorAll(".drill-path, .drill-path-alt");
+      gsap.fromTo(
+        initialPaths,
+        { drawSVG: "0% 0%" },
+        {
+          drawSVG: "0% 100%",
+          duration: 0.9,
+          ease: "power3.out",
+          stagger: 0.1,
+          scrollTrigger: {
+            trigger: ".pitch-diagram",
+            start: "top 80%",
+            once: true
+          }
+        }
+      );
+    }
+  });
+
+  /* Signature Moment 2 & 3 Desktop Choreography (>= 1024px) */
+  mm.add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => {
+    /* Pinned 5-day tactical pitch board */
+    const weekStage = document.querySelector("[data-week-stage]");
+    if (weekStage && dayButtons.length && window.ScrollTrigger) {
+      weekTrigger = ScrollTrigger.create({
+        trigger: weekStage,
+        start: "top top",
+        end: "+=260%",
+        pin: true,
+        anticipatePin: 1,
+        scrub: 0.5,
+        invalidateOnRefresh: true,
         onUpdate: (self) => {
-          const speed = Math.abs(self.getVelocity());
-          rate(speed < 40 ? 1 : gsap.utils.clamp(1, 2.4, 1 + speed / 1500));
+          const idx = Math.min(
+            dayButtons.length - 1,
+            Math.floor(self.progress * dayButtons.length)
+          );
+          setActiveDay(idx, true);
         }
       });
-  }
+    }
 
-  const ticks = gsap.utils.toArray(".tick");
-  const move = ticks.map((el) => ({
-    x: gsap.quickTo(el, "x", { duration: 0.45, ease: "out" }),
-    y: gsap.quickTo(el, "y", { duration: 0.45, ease: "out" })
-  }));
-  const onMove = (event) => {
-    const dx = gsap.utils.clamp(-10, 10, (event.clientX - innerWidth / 2) / 70);
-    const dy = gsap.utils.clamp(-8, 8, (event.clientY - innerHeight / 2) / 70);
-    move.forEach((item, i) => {
-      item.x(dx * (i % 2 ? 1 : -1));
-      item.y(dy);
-    });
-  };
-  if (ticks.length) window.addEventListener("pointermove", onMove);
+    /* Signature Moment 3: Broadsheet editorial desk staggered parallax */
+    const sheets = document.querySelectorAll(".broadsheet-card");
+    if (sheets.length && window.ScrollTrigger) {
+      const offsets = [
+        { from: 26, to: -22 },
+        { from: 4, to: -6 },
+        { from: 38, to: -28 }
+      ];
+      sheets.forEach((card, i) => {
+        const range = offsets[i % offsets.length];
+        gsap.fromTo(
+          card,
+          { y: range.from },
+          {
+            y: range.to,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".broadsheet-grid",
+              start: "top bottom",
+              end: "bottom top",
+              scrub: 0.65
+            }
+          }
+        );
+      });
+    }
 
-  let onPlate;
-  let tilt;
-  if (photo) {
-    tilt = gsap.quickTo(photo, "rotationY", { duration: 0.45, ease: "out" });
-    onPlate = (event) => {
-      const box = photo.getBoundingClientRect();
-      const px = (event.clientX - box.left) / box.width - 0.5;
-      tilt(gsap.utils.clamp(-8, 8, px * 16));
+    return () => {
+      if (weekTrigger) {
+        weekTrigger.kill();
+        weekTrigger = null;
+      }
     };
-    photo.parentElement.addEventListener("pointermove", onPlate);
-    photo.parentElement.addEventListener("pointerleave", () => tilt(0));
-  }
-
-  const playHovers = [];
-  gsap.utils.toArray(".plays li").forEach((li) => {
-    const enter = gsap.timeline({ paused: true, defaults: { ease: "out", duration: D.fast } });
-    enter.to(li, { scale: 1.03 }, 0);
-    const over = () => enter.play();
-    const out = () => enter.reverse();
-    li.addEventListener("pointerenter", over);
-    li.addEventListener("pointerleave", out);
-    playHovers.push({ li, over, out, enter });
   });
 
-  const shotScale = new Map();
-  const shotIn = (event) => {
-    const img = event.currentTarget;
-    if (!shotScale.has(img)) shotScale.set(img, gsap.quickTo(img, "scale", { duration: D.fast, ease: "out" }));
-    shotScale.get(img)(1.03);
-  };
-  const shotOut = (event) => shotScale.get(event.currentTarget)?.(1);
-  document.querySelectorAll(".shots img").forEach((img) => {
-    img.addEventListener("pointerenter", shotIn);
-    img.addEventListener("pointerleave", shotOut);
-  });
-
-  return () => {
-    document.removeEventListener("click", onAnchor);
-    if (ticks.length) window.removeEventListener("pointermove", onMove);
-    if (photo) photo.parentElement.removeEventListener("pointermove", onPlate);
-    playHovers.forEach(({ li, over, out }) => {
-      li.removeEventListener("pointerenter", over);
-      li.removeEventListener("pointerleave", out);
-    });
-    document.querySelectorAll(".shots img").forEach((img) => {
-      img.removeEventListener("pointerenter", shotIn);
-      img.removeEventListener("pointerleave", shotOut);
-    });
-    gsap.ticker.remove(tick);
-    lenis.destroy();
-    lenis = null;
-  };
-});
-
-mm.add(touch, () => {
-  gsap.utils.toArray(".band img:not(.paper)").forEach((img) => {
-    gsap.fromTo(img, { rotationY: -14 }, {
-      rotationY: 0,
-      duration: D.base,
-      ease: "out",
-      scrollTrigger: { trigger: img, start: "top 85%", once: true }
-    });
-  });
-  if (document.querySelector(".plays li")) {
-    gsap.from(".plays li", {
-      y: 18,
-      stagger: 0.06,
-      duration: 0.45,
-      clearProps: "transform",
-      scrollTrigger: { trigger: ".plays", start: "top 88%", once: true }
-    });
+  if (window.ScrollTrigger) {
+    const refresh = () => {
+      ScrollTrigger.refresh();
+      if (lenisInstance) lenisInstance.resize();
+    };
+    document.fonts.ready.then(refresh);
+    window.addEventListener("load", refresh);
   }
-  const frames = gsap.utils.toArray(".swatch");
-  if (frames.length) {
-    gsap.set(frames, { autoAlpha: 0 });
-    gsap.set(frames[frames.length - 1], { autoAlpha: 1 });
-  }
-  armPass(false);
-  const onAnchor = (event) => {
-    const hit = samePageHash(event);
-    if (!hit) return;
-    event.preventDefault();
-    history.pushState(null, "", hit.hash);
-    gsap.to(window, { duration: D.base, ease: "inOut", scrollTo: { y: hit.target, offsetY: hit.margin } });
-  };
-  document.addEventListener("click", onAnchor);
-  return () => document.removeEventListener("click", onAnchor);
-});
-
-document.fonts.ready.then(refresh);
-addEventListener("load", refresh);
+})();
